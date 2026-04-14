@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReuseHub — Smart Hyperlocal Reuse Platform</title>
+  <meta name="description" content="Connect with neighbors to give and receive unused items. Reduce waste, build community, make a difference." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- AUTH OVERLAY (Login / Register)                        -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="auth-overlay" class="auth-overlay">
+    <div class="auth-bg-pattern"></div>
+    <div class="auth-container">
+      <div class="auth-brand">
+        <div class="brand-icon">🌿</div>
+        <h1 class="brand-title">ReuseHub</h1>
+        <p class="brand-tagline">Give. Receive. Reduce. Repeat.</p>
+      </div>
+
+      <!-- Login Form -->
+      <div id="login-form" class="auth-form active">
+        <h2>Welcome Back</h2>
+        <p class="form-sub">Sign in to continue helping your community</p>
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="Your password" autocomplete="current-password" />
+        </div>
+        <div class="form-error" id="login-error"></div>
+        <button class="btn btn-primary btn-full" id="login-btn" onclick="handleLogin()">
+          <span>Sign In</span>
+        </button>
+        <div class="auth-demo-hint">
+          <strong>Demo accounts:</strong> aryan@demo.com / priya@demo.com / rahul@demo.com<br/>
+          <strong>Password:</strong> password123
+        </div>
+        <p class="auth-switch">Don't have an account? <a href="#" onclick="showRegister()">Create one</a></p>
+      </div>
+
+      <!-- Register Form -->
+      <div id="register-form" class="auth-form">
+        <h2>Join ReuseHub</h2>
+        <p class="form-sub">Create your account and start making a difference</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reg-name">Full Name</label>
+            <input type="text" id="reg-name" placeholder="Your Name" />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email</label>
+            <input type="email" id="reg-email" placeholder="you@example.com" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Password</label>
+          <input type="password" id="reg-password" placeholder="Min. 6 characters" />
+        </div>
+        <div class="form-group">
+          <label for="reg-address">Your Area / Locality</label>
+          <input type="text" id="reg-address" placeholder="e.g. Bandra, Mumbai" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reg-lat">Latitude</label>
+            <input type="number" id="reg-lat" placeholder="19.0760" step="0.0001" />
+          </div>
+          <div class="form-group">
+            <label for="reg-lng">Longitude</label>
+            <input type="number" id="reg-lng" placeholder="72.8777" step="0.0001" />
+          </div>
+        </div>
+        <button class="btn btn-secondary-outline" type="button" onclick="detectLocation()" style="margin-bottom:12px; width:100%">
+          📍 Auto-Detect My Location
+        </button>
+        <div class="form-error" id="reg-error"></div>
+        <button class="btn btn-primary btn-full" id="reg-btn" onclick="handleRegister()">
+          <span>Create Account</span>
+        </button>
+        <p class="auth-switch">Already have an account? <a href="#" onclick="showLogin()">Sign in</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- MAIN APPLICATION                                        -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="app" class="app hidden">
+
+    <!-- TOP NAVIGATION BAR -->
+    <nav class="navbar">
+      <div class="nav-brand">
+        <span class="nav-logo">🌿</span>
+        <span class="nav-title">ReuseHub</span>
+        <span class="nav-badge" id="online-badge">● Online</span>
+      </div>
+      <div class="nav-center">
+        <button class="nav-tab active" id="tab-feed" onclick="showPage('feed')">
+          <span class="tab-icon">🏠</span> Feed
+        </button>
+        <button class="nav-tab" id="tab-add" onclick="showPage('add-item')">
+          <span class="tab-icon">＋</span> Give Item
+        </button>
+        <button class="nav-tab" id="tab-my-items" onclick="showPage('my-items')">
+          <span class="tab-icon">📦</span> My Items
+        </button>
+        <button class="nav-tab" id="tab-requests" onclick="showPage('my-requests')">
+          <span class="tab-icon">📋</span> My Requests
+        </button>
+        <button class="nav-tab" id="tab-history" onclick="showPage('match-history')">
+          <span class="tab-icon">🏆</span> History
+        </button>
+      </div>
+      <div class="nav-right">
+        <div class="notification-bell" onclick="toggleNotifications()" id="notif-bell">
+          <span>🔔</span>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </div>
+        <div class="user-menu" id="user-menu-btn" onclick="toggleUserMenu()">
+          <div class="user-avatar" id="nav-avatar">A</div>
+          <span id="nav-username">User</span>
+          <span class="chevron">▾</span>
+        </div>
+        <div class="user-dropdown hidden" id="user-dropdown">
+          <div class="dropdown-header">
+            <div class="user-avatar large" id="dd-avatar">A</div>
+            <div>
+              <div class="dd-name" id="dd-name">User Name</div>
+              <div class="dd-email" id="dd-email">user@email.com</div>
+              <div class="dd-rep">⭐ Reputation: <strong id="dd-rep">50</strong></div>
+            </div>
+          </div>
+          <hr class="dd-divider" />
+          <button onclick="handleLogout()" class="dd-item dd-logout">🚪 Sign Out</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- NOTIFICATION PANEL -->
+    <div class="notif-panel hidden" id="notif-panel">
+      <div class="notif-panel-header">
+        <h3>Notifications</h3>
+        <button onclick="markAllRead()">Mark all read</button>
+      </div>
+      <div class="notif-list" id="notif-list">
+        <div class="notif-empty">No notifications yet</div>
+      </div>
+    </div>
+
+    <!-- STATS BAR -->
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-chip">🌿 <span id="stat-items">0</span> items available</div>
+      <div class="stat-chip">👥 <span id="stat-users">0</span> members</div>
+      <div class="stat-chip">🤝 <span id="stat-matches">0</span> successful matches</div>
+      <div class="stat-chip online-chip">🟢 <span id="stat-online">0</span> online now</div>
+    </div>
+
+    <!-- ═══ PAGES ═════════════════════════════════════════════ -->
+    <main class="main-content">
+
+      <!-- FEED PAGE -->
+      <section id="page-feed" class="page active">
+        <div class="page-header">
+          <div>
+            <h2>Items Near You</h2>
+            <p>Browse free items available in your area</p>
+          </div>
+          <div class="filter-bar">
+            <select id="filter-category" onchange="filterItems()">
+              <option value="">All Categories</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Furniture">Furniture</option>
+              <option value="Clothing">Clothing</option>
+              <option value="Books">Books</option>
+              <option value="Sports">Sports</option>
+              <option value="Toys">Toys</option>
+              <option value="Kitchen">Kitchen</option>
+              <option value="Other">Other</option>
+            </select>
+            <select id="filter-radius" onchange="filterItems()">
+              <option value="">All Distances</option>
+              <option value="5">Within 5km</option>
+              <option value="10">Within 10km</option>
+              <option value="20">Within 20km</option>
+            </select>
+          </div>
+        </div>
+        <div class="items-grid" id="items-grid">
+          <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Loading items near you...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADD ITEM PAGE -->
+      <section id="page-add-item" class="page">
+        <div class="page-header">
+          <div>
+            <h2>Give an Item</h2>
+            <p>Share something you no longer need with your community</p>
+          </div>
+        </div>
+        <div class="form-card">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="item-title">Item Title *</label>
+              <input type="text" id="item-title" placeholder="e.g. Vintage Bicycle, Study Table..." />
+            </div>
+            <div class="form-group full">
+              <label for="item-desc">Description *</label>
+              <textarea id="item-desc" rows="4" placeholder="Describe the item, its condition, why you're giving it away..."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="item-category">Category *</label>
+              <select id="item-category">
+                <option value="">Select category...</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Furniture">Furniture</option>
+                <option value="Clothing">Clothing</option>
+                <option value="Books">Books</option>
+                <option value="Sports">Sports</option>
+                <option value="Toys">Toys</option>
+                <option value="Kitchen">Kitchen</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="item-condition">Condition *</label>
+              <select id="item-condition">
+                <option value="Excellent">Excellent</option>
+                <option value="Good" selected>Good</option>
+                <option value="Fair">Fair</option>
+                <option value="Needs Repair">Needs Repair</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="item-radius">Pickup Radius (km)</label>
+              <input type="number" id="item-radius" value="10" min="1" max="50" />
+            </div>
+            <div class="form-group">
+              <label for="item-address">Pickup Location</label>
+              <input type="text" id="item-address" placeholder="Area / Locality" />
+            </div>
+          </div>
+          <div class="form-error" id="item-error"></div>
+          <div class="form-actions">
+            <button class="btn btn-primary btn-large" onclick="handleAddItem()">
+              🌿 Post Item for Free
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MY ITEMS PAGE -->
+      <section id="page-my-items" class="page">
+        <div class="page-header">
+          <div>
+            <h2>My Donated Items</h2>
+            <p>Manage your posted items and view requests</p>
+          </div>
+        </div>
+        <div id="my-items-list" class="items-grid">
+          <div class="loading-spinner"><div class="spinner"></div><p>Loading your items...</p></div>
+        </div>
+      </section>
+
+      <!-- MY REQUESTS PAGE -->
+      <section id="page-my-requests" class="page">
+        <div class="page-header">
+          <div>
+            <h2>My Requests</h2>
+            <p>Items you've requested from the community</p>
+          </div>
+        </div>
+        <div id="my-requests-list" class="requests-list">
+          <div class="loading-spinner"><div class="spinner"></div><p>Loading your requests...</p></div>
+        </div>
+      </section>
+
+      <!-- MATCH HISTORY PAGE -->
+      <section id="page-match-history" class="page">
+        <div class="page-header">
+          <div>
+            <h2>Match History</h2>
+            <p>Items you've received and given through successful matches</p>
+          </div>
+        </div>
+        <div id="match-history-list" class="matches-list">
+          <div class="loading-spinner"><div class="spinner"></div><p>Loading your history...</p></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- ITEM DETAIL MODAL                                       -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="item-modal" class="modal-overlay hidden" onclick="closeModalOnOverlay(event)">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeItemModal()">✕</button>
+      <div id="modal-content">Loading...</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- MATCH RESULT MODAL                                      -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="match-modal" class="modal-overlay hidden" onclick="closeMatchModal()">
+    <div class="modal-box match-modal-box" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeMatchModal()">✕</button>
+      <div id="match-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
